@@ -16,12 +16,26 @@ const AIRTABLE_API_KEY  = process.env.AIRTABLE_API_KEY!
 const INSTRUCTORS_TABLE = process.env.AIRTABLE_INSTRUCTORS_TABLE_ID!
 const SESSIONS_TABLE    = process.env.AIRTABLE_SESSIONS_TABLE_ID!
 
+// Maps the package `category` string from the booking form to the
+// "License Types" values stored in your Airtable Instructors table.
+// Adjust the right-hand values to match exactly what's in Airtable.
 const LICENSE_TYPE_MAP: Record<string, string> = {
-  "8M":   "Code 8 Manual",
-  "8A":   "Code 8 Auto",
-  "10":   "Code 10",
-  "Spec": "Code 8 Manual", 
-  "LD":   "Lifestyle Driving",
+  // Car
+  "Category B":       "Category B",
+  "Category B (Auto)":"Category B",       // same instructors can cover auto
+  "Category BE":      "Category BE",
+  // Motorcycle
+  "Category AM":      "Category AM",
+  "Category A1":      "Category A1",
+  "Category A2":      "Category A2",
+  "Category A":       "Category A",
+  // LGV / HGV
+  "Category C1":      "Category C1",
+  "Category C":       "Category C",
+  "Category CE":      "Category CE",
+  // Bus / Coach
+  "Category D1":      "Category D1",
+  "Category D":       "Category D",
 }
 
 const DAY_LABELS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]
@@ -199,7 +213,7 @@ export async function getAvailableSlots(
   dateStr: string,
   packageCode: string
 ): Promise<DayAvailability> {
-  const licenseType = LICENSE_TYPE_MAP[packageCode] ?? "Code 8 Manual"
+  const licenseType = LICENSE_TYPE_MAP[packageCode] ?? "Category B"
   const instructors = await fetchInstructors(licenseType)
   return resolveDayAvailability(dateStr, instructors)
 }

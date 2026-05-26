@@ -106,6 +106,7 @@ async function fetchInstructors(licenseType: string): Promise<Instructor[]> {
   if (!res.ok) return []
 
   const data = await res.json()
+  console.log("Airtable response:", JSON.stringify(data))
   return (data.records ?? []).map((r: any) => {
     const firstName = r.fields["First Name"] ?? ""
     const lastName  = r.fields["Last Name"]  ?? ""

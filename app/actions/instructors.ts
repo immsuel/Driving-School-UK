@@ -230,7 +230,7 @@ export async function getBatchAvailability(
 ): Promise<DayAvailability[]> {
   if (dates.length === 0) return []
 
-  const licenseType = LICENSE_TYPE_MAP[packageCode] ?? "Code 8 Manual"
+  const licenseType = LICENSE_TYPE_MAP[packageCode] ?? "Category B"
   const instructors = await fetchInstructors(licenseType)   // single fetch for all dates
 
   // Resolve all dates concurrently

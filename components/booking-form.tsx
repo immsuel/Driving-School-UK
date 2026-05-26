@@ -7,7 +7,8 @@ import { Label }    from "@/components/ui/label"
 import { Calendar } from "@/components/ui/calendar"
 import {
   CheckCircle2, ArrowRight, ArrowLeft, Loader2,
-  AlertCircle, Banknote, X, Info, Shield,
+  AlertCircle, CreditCard, X, Info, Shield, Banknote,
+  Lock, CalendarDays,
 } from "lucide-react"
 
 import { getBatchAvailability, type AssignedInstructor } from "@/app/actions/instructors"
@@ -18,54 +19,161 @@ import { getBatchAvailability, type AssignedInstructor } from "@/app/actions/ins
 
 const BOOKING_API = "/api/booking"
 
-const LD_PACKAGES = [
+// UK Driving licence categories
+const UK_PACKAGES = [
+  // Car
   {
-    id:    "ld-1",
-    days:  1,
-    label: "Lifestyle Driving 1-Day",
-    sub:   "Core defensive techniques — one full training day",
-    price: 1500,
-    badge: null,
+    id:       "cat-b",
+    category: "Category B",
+    label:    "Car — Manual",
+    sub:      "Standard manual car licence (most common). Vehicles up to 3,500 kg.",
+    price:    38,
+    unit:     "per hour",
+    badge:    "Most popular",
+    group:    "Car",
   },
   {
-    id:    "ld-5",
-    days:  5,
-    label: "Lifestyle Driving 5-Day Programme",
-    sub:   "Progressive skill development over five sessions",
-    price: 5500,
-    badge: "Popular",
+    id:       "cat-b-auto",
+    category: "Category B (Auto)",
+    label:    "Car — Automatic",
+    sub:      "Automatic transmission only. Great for nervous starters.",
+    price:    38,
+    unit:     "per hour",
+    badge:    null,
+    group:    "Car",
   },
   {
-    id:    "ld-10",
-    days:  10,
-    label: "Lifestyle Driving 10-Day Programme",
-    sub:   "Full advanced certification — ten sessions",
-    price: 9500,
-    badge: "Best value",
+    id:       "cat-be",
+    category: "Category BE",
+    label:    "Car + Trailer",
+    sub:      "Tow trailers or caravans over 750 kg. Requires Cat B first.",
+    price:    45,
+    unit:     "per hour",
+    badge:    null,
+    group:    "Car",
+  },
+  // Motorcycle
+  {
+    id:       "cat-am",
+    category: "Category AM",
+    label:    "Moped / Light Quad",
+    sub:      "Up to 50cc mopeds and light quad bikes. Min. age 16.",
+    price:    32,
+    unit:     "per hour",
+    badge:    null,
+    group:    "Motorcycle",
+  },
+  {
+    id:       "cat-a1",
+    category: "Category A1",
+    label:    "Light Motorcycle",
+    sub:      "Up to 125cc, max 11 kW. Min. age 17.",
+    price:    34,
+    unit:     "per hour",
+    badge:    null,
+    group:    "Motorcycle",
+  },
+  {
+    id:       "cat-a2",
+    category: "Category A2",
+    label:    "Medium Motorcycle",
+    sub:      "Up to 35 kW. Min. age 19.",
+    price:    36,
+    unit:     "per hour",
+    badge:    null,
+    group:    "Motorcycle",
+  },
+  {
+    id:       "cat-a",
+    category: "Category A",
+    label:    "Full Motorcycle",
+    sub:      "Unrestricted motorcycles. Min. age 24 (direct access) or 21 (progressive).",
+    price:    40,
+    unit:     "per hour",
+    badge:    null,
+    group:    "Motorcycle",
+  },
+  // LGV / HGV
+  {
+    id:       "cat-c1",
+    category: "Category C1",
+    label:    "Medium LGV",
+    sub:      "Vehicles 3,500–7,500 kg. Minibus or small lorry.",
+    price:    65,
+    unit:     "per hour",
+    badge:    null,
+    group:    "LGV / HGV",
+  },
+  {
+    id:       "cat-c",
+    category: "Category C",
+    label:    "Large LGV",
+    sub:      "Rigid lorries over 7,500 kg. Full HGV Class 2.",
+    price:    75,
+    unit:     "per hour",
+    badge:    null,
+    group:    "LGV / HGV",
+  },
+  {
+    id:       "cat-ce",
+    category: "Category CE",
+    label:    "Articulated HGV",
+    sub:      "Artic lorries and drawbar combinations. Full HGV Class 1.",
+    price:    85,
+    unit:     "per hour",
+    badge:    "HGV Class 1",
+    group:    "LGV / HGV",
+  },
+  // Bus / Coach
+  {
+    id:       "cat-d1",
+    category: "Category D1",
+    label:    "Minibus",
+    sub:      "Vehicles with 9–16 passenger seats.",
+    price:    70,
+    unit:     "per hour",
+    badge:    null,
+    group:    "Bus / Coach",
+  },
+  {
+    id:       "cat-d",
+    category: "Category D",
+    label:    "Full Bus / Coach",
+    sub:      "More than 8 passenger seats. PCV licence.",
+    price:    80,
+    unit:     "per hour",
+    badge:    null,
+    group:    "Bus / Coach",
   },
 ] as const
 
-type LDPackage = (typeof LD_PACKAGES)[number]
+type UKPackage = (typeof UK_PACKAGES)[number]
 
-const MIN_ADVANCE_DAYS = 3
+const MIN_HOURS = 2
+const MIN_ADVANCE_DAYS = 2
 
-const LD_PAYMENT_METHODS = [
+const PAYMENT_METHODS = [
   {
-    id:          "eft",
-    label:       "EFT",
-    icon:        Banknote,
-    description: "Direct bank transfer — send proof to 082 440 6585",
+    id:          "card",
+    label:       "Card",
+    icon:        CreditCard,
+    description: "Pay by debit or credit card",
   },
   {
     id:          "cash",
     label:       "Cash",
-    icon:        Shield,
-    description: "Pay in person; sessions not paid will be cancelled after 48h",
+    icon:        Banknote,
+    description: "Pay in person before your lesson",
   },
 ]
 
-const STEP_LABELS = ["Agreement", "Package", "Days", "Your details", "Payment"]
+const STEP_LABELS = ["Agreement", "Licence", "Hours", "Your details", "Payment"]
 const TOTAL_STEPS = STEP_LABELS.length
+
+const WORKING_HOURS = [
+  "08:00","09:00","10:00","11:00","12:00",
+  "13:00","14:00","15:00","16:00",
+]
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -75,22 +183,23 @@ function toDateStr(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
 }
 
-function normaliseSAPhone(raw: string): string | null {
+function normaliseUKPhone(raw: string): string | null {
   const digits = raw.replace(/\D/g, "")
-  if (digits.startsWith("264") && digits.length === 12) return digits
-  if (digits.startsWith("0")  && digits.length === 10) return "264" + digits.slice(1)
+  if (digits.startsWith("44") && digits.length === 12) return digits
+  if (digits.startsWith("0")  && digits.length === 11) return "44" + digits.slice(1)
   return null
 }
 
-function isValidSAPhone(raw: string): boolean { return normaliseSAPhone(raw) !== null }
+function isValidUKPhone(raw: string): boolean { return normaliseUKPhone(raw) !== null }
 
 function formatShortDate(d: Date) {
-  return d.toLocaleDateString("en-ZA", { weekday: "short", day: "2-digit", month: "short" })
+  return d.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" })
 }
 
 function addBusinessDay(from: Date): Date {
   const d = new Date(from.getTime() + 86_400_000)
   if (d.getDay() === 0) return new Date(d.getTime() + 86_400_000)
+  if (d.getDay() === 6) return new Date(d.getTime() + 2 * 86_400_000)
   return d
 }
 
@@ -102,20 +211,13 @@ function minBookableDate(): Date {
 }
 
 function generateRef(): string {
-  return `DR-LD-${Math.random().toString(36).substring(2, 7).toUpperCase()}`
+  return `DR-${Math.random().toString(36).substring(2, 7).toUpperCase()}`
 }
 
-function weekdaysInMonth(year: number, month: number, earliest: Date): string[] {
-  const result: string[] = []
-  const daysInMonth = new Date(year, month + 1, 0).getDate()
-  for (let day = 1; day <= daysInMonth; day++) {
-    const d = new Date(year, month, day)
-    d.setHours(0, 0, 0, 0)
-    if (d < earliest) continue
-    if (d.getDay() === 0) continue
-    result.push(toDateStr(d))
-  }
-  return result
+function getBlockedSlots(startTime: string, duration: number): string[] {
+  const idx = WORKING_HOURS.indexOf(startTime)
+  if (idx === -1) return []
+  return WORKING_HOURS.slice(idx, idx + duration)
 }
 
 // ---------------------------------------------------------------------------
@@ -123,11 +225,20 @@ function weekdaysInMonth(year: number, month: number, earliest: Date): string[] 
 // ---------------------------------------------------------------------------
 
 type FormData = {
-  firstName: string
-  lastName:  string
-  email:     string
-  phone:     string
-  location:  string
+  firstName:          string
+  lastName:           string
+  email:              string
+  phone:              string
+  location:           string
+  practicalTestDate:  string
+  hasPracticalTest:   "yes" | "no" | ""
+}
+
+type CardDetails = {
+  number:  string
+  name:    string
+  expiry:  string
+  cvc:     string
 }
 
 // ---------------------------------------------------------------------------
@@ -211,36 +322,37 @@ function StatusBanner({
   )
 }
 
-// ─── Step 0: POPIA ──────────────────────────────────────────────────────────
+// ─── Step 0: GDPR / Terms ────────────────────────────────────────────────────
 
-function PopiaStep({ agreed, onAgree }: { agreed: boolean; onAgree: (v: boolean) => void }) {
+function ConsentStep({ agreed, onAgree }: { agreed: boolean; onAgree: (v: boolean) => void }) {
   return (
     <div className="space-y-6 lg:space-y-8 animate-in fade-in slide-in-from-bottom-4">
       <SectionHeader
         step={0}
-        title="Privacy Agreement"
-        sub="Please read the POPIA notice and give consent before continuing."
+        title="Privacy & Terms"
+        sub="Please read our GDPR notice and give consent before continuing."
       />
 
       <div className="max-h-56 overflow-y-auto rounded-2xl bg-slate-50 border border-slate-200 p-5 lg:p-6 text-[12px] text-slate-600 leading-relaxed space-y-3 font-medium">
         <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-          Protection of Personal Information Act (POPIA) — Notice
+          GDPR Privacy Notice
         </p>
         <p>
-          Dee's Driver Training South Africa (Pty) Ltd collects and processes your personal information — including
-          your name, contact details, and booking history — for the purposes of scheduling driving lessons,
-          communicating with you about your bookings, and fulfilling our obligations as a driving school.
+          DriveRight UK collects and processes your personal information — including your name, contact details,
+          driving licence category, and booking history — for the purposes of scheduling driving lessons,
+          communicating with you about your bookings, and fulfilling our obligations as a DVSA-approved
+          driving school.
         </p>
         <p>
-          Your information will be handled with care and stored securely. We will not share, sell, or
-          disclose your personal data to third parties except where required by law or necessary to provide
-          the services you have booked (e.g. your assigned instructor or a NaTIS testing facility).
+          Your information is held securely and will not be shared with third parties except where required
+          by law or necessary to provide the services you have booked (e.g. your assigned instructor or a
+          DVSA test centre).
         </p>
         <p>
-          You have the right to access, correct, or request deletion of your personal information at any
-          time by contacting us at{" "}
-          <span className="text-indigo-600 font-black">admin@deesdrivertraining.co.za</span> or calling{" "}
-          <span className="text-indigo-600 font-black">082 440 6585</span>.
+          You have the right under UK GDPR to access, rectify, or request erasure of your personal data
+          at any time by contacting us at{" "}
+          <span className="text-indigo-600 font-black">info@driverightuk.co.uk</span> or calling{" "}
+          <span className="text-indigo-600 font-black">0800 123 4567</span>.
         </p>
         <p>
           Withdrawal of consent may affect your ability to use our services. By proceeding you confirm
@@ -265,7 +377,7 @@ function PopiaStep({ agreed, onAgree }: { agreed: boolean; onAgree: (v: boolean)
         </div>
         <div>
           <p className={`text-sm font-black uppercase tracking-widest ${agreed ? "text-indigo-600" : "text-slate-900"}`}>
-            I have read and agree to the POPIA privacy notice
+            I have read and agree to the GDPR privacy notice
           </p>
           <p className="text-[10px] text-slate-400 font-bold mt-1 uppercase">
             Required to proceed with your booking
@@ -276,67 +388,77 @@ function PopiaStep({ agreed, onAgree }: { agreed: boolean; onAgree: (v: boolean)
   )
 }
 
-// ─── Step 1: Package selection ───────────────────────────────────────────────
+// ─── Step 1: Licence category selection ─────────────────────────────────────
 
-function PackageStep({
+function LicenceStep({
   selected, onSelect,
-}: { selected: LDPackage | null; onSelect: (p: LDPackage) => void }) {
+}: { selected: UKPackage | null; onSelect: (p: UKPackage) => void }) {
+  const groups = Array.from(new Set(UK_PACKAGES.map(p => p.group)))
+
   return (
     <div className="space-y-6 lg:space-y-10 animate-in fade-in slide-in-from-bottom-4">
       <SectionHeader
         step={1}
-        title="Choose your package"
-        sub="Lifestyle Driving — defensive and advanced techniques for everyday drivers."
+        title="Choose your licence"
+        sub="Select the DVSA licence category you're training for."
       />
 
-      <div className="space-y-3">
-        {LD_PACKAGES.map((pkg) => {
-          const isSelected = selected?.id === pkg.id
-          return (
-            <button
-              key={pkg.id}
-              onClick={() => onSelect(pkg)}
-              className={`w-full rounded-2xl border text-left transition-all active:scale-[0.99] overflow-hidden ${
-                isSelected
-                  ? "border-indigo-600 bg-indigo-50 shadow-md ring-1 ring-indigo-600"
-                  : "border-slate-100 bg-slate-50 hover:border-indigo-300 hover:bg-white hover:shadow-md"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-4 p-5 lg:p-6">
-                <div className="flex items-center gap-4 flex-1 min-w-0">
-                  <div
-                    className={`h-5 w-5 rounded-full border-2 shrink-0 flex items-center justify-center transition-colors ${
-                      isSelected ? "border-indigo-600 bg-indigo-600" : "border-slate-300 bg-white"
+      <div className="space-y-6">
+        {groups.map(group => (
+          <div key={group}>
+            <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-2">{group}</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {UK_PACKAGES.filter(p => p.group === group).map((pkg) => {
+                const isSelected = selected?.id === pkg.id
+                return (
+                  <button
+                    key={pkg.id}
+                    onClick={() => onSelect(pkg)}
+                    className={`w-full rounded-2xl border text-left transition-all active:scale-[0.99] overflow-hidden ${
+                      isSelected
+                        ? "border-indigo-600 bg-indigo-50 shadow-md ring-1 ring-indigo-600"
+                        : "border-slate-100 bg-slate-50 hover:border-indigo-300 hover:bg-white hover:shadow-md"
                     }`}
                   >
-                    {isSelected && <div className="h-2 w-2 rounded-full bg-white" />}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p className={`text-sm font-black uppercase tracking-widest ${isSelected ? "text-indigo-600" : "text-slate-900"}`}>
-                        {pkg.label}
-                      </p>
-                      {pkg.badge && (
-                        <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-600 text-[9px] font-black uppercase tracking-widest shrink-0">
-                          {pkg.badge}
-                        </span>
-                      )}
+                    <div className="flex items-center justify-between gap-3 p-4 lg:p-5">
+                      <div className="flex items-center gap-3 flex-1 min-w-0">
+                        <div
+                          className={`h-5 w-5 rounded-full border-2 shrink-0 flex items-center justify-center transition-colors ${
+                            isSelected ? "border-indigo-600 bg-indigo-600" : "border-slate-300 bg-white"
+                          }`}
+                        >
+                          {isSelected && <div className="h-2 w-2 rounded-full bg-white" />}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className={`text-[10px] font-black uppercase tracking-widest ${isSelected ? "text-indigo-600" : "text-slate-500"}`}>
+                              {pkg.category}
+                            </p>
+                            {pkg.badge && (
+                              <span className="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-600 text-[8px] font-black uppercase tracking-widest shrink-0">
+                                {pkg.badge}
+                              </span>
+                            )}
+                          </div>
+                          <p className={`text-sm font-black ${isSelected ? "text-indigo-700" : "text-slate-800"}`}>
+                            {pkg.label}
+                          </p>
+                          <p className="text-[10px] text-slate-400 font-bold mt-0.5">{pkg.sub}</p>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className={`text-base font-black ${isSelected ? "text-indigo-600" : "text-slate-800"}`}>
+                          £{pkg.price}
+                        </p>
+                        <p className="text-[9px] text-slate-400 font-bold uppercase">{pkg.unit}</p>
+                      </div>
                     </div>
-                    <p className="text-[10px] text-slate-400 font-bold mt-0.5 uppercase">{pkg.sub}</p>
-                  </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className={`text-lg font-black ${isSelected ? "text-indigo-600" : "text-slate-800"}`}>
-                    R{pkg.price.toLocaleString("en-ZA")}
-                  </p>
-                  <p className="text-[9px] text-slate-400 font-bold uppercase">
-                    {pkg.days} {pkg.days === 1 ? "day" : "days"}
-                  </p>
-                </div>
-              </div>
-            </button>
-          )
-        })}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ))}
       </div>
 
       {selected && (
@@ -344,211 +466,144 @@ function PackageStep({
           <div>
             <p className="text-[10px] font-black uppercase tracking-widest text-indigo-400">Selected</p>
             <p className="text-[11px] font-bold text-indigo-700 mt-0.5 uppercase">
-              {selected.label} — {selected.days} {selected.days === 1 ? "day" : "days"}
+              {selected.category} — {selected.label}
             </p>
           </div>
-          <p className="text-2xl font-black text-indigo-600">R{selected.price.toLocaleString("en-ZA")}</p>
+          <p className="text-2xl font-black text-indigo-600">£{selected.price}<span className="text-sm font-bold text-indigo-400">/hr</span></p>
         </div>
       )}
     </div>
   )
 }
 
-// ─── Step 2: Day selection + availability ────────────────────────────────────
+// ─── Step 2: Hours + date/time selection ─────────────────────────────────────
 
-function DaySelectionStep({
+function HoursScheduleStep({
   pkg,
-  selectedDays,
-  onToggle,
-  onDeselect,
-  onInstructorsResolved,
+  hours,
+  setHours,
+  selectedDate,
+  setSelectedDate,
+  selectedTime,
+  setSelectedTime,
+  busySlots,
+  checkingAvail,
+  availableOnDay,
+  noInstructors,
 }: {
-  pkg:                    LDPackage
-  selectedDays:           Date[]
-  onToggle:               (d: Date) => void
-  onDeselect:             (d: Date) => void
-  onInstructorsResolved:  (map: Record<string, AssignedInstructor>) => void
+  pkg:              UKPackage
+  hours:            number
+  setHours:         (h: number) => void
+  selectedDate:     Date | undefined
+  setSelectedDate:  (d: Date | undefined) => void
+  selectedTime:     string
+  setSelectedTime:  (t: string) => void
+  busySlots:        string[]
+  checkingAvail:    boolean
+  availableOnDay:   boolean
+  noInstructors:    boolean
 }) {
   const earliest = minBookableDate()
-
-  const [calMonth, setCalMonth] = useState<Date>(() => {
-    const d = new Date()
-    d.setDate(1)
-    d.setHours(0, 0, 0, 0)
-    return d
-  })
-
-  const [unavailableDates, setUnavailableDates]           = useState<Set<string>>(new Set())
-  const [isLoadingAvailability, setIsLoadingAvailability] = useState(false)
-  const [availabilityError, setAvailabilityError]         = useState(false)
-
-  const fetchController = useRef<AbortController | null>(null)
-
-  useEffect(() => {
-    if (fetchController.current) fetchController.current.abort()
-    const controller = new AbortController()
-    fetchController.current = controller
-
-    const dates = weekdaysInMonth(calMonth.getFullYear(), calMonth.getMonth(), earliest)
-    if (dates.length === 0) return
-
-    setIsLoadingAvailability(true)
-    setAvailabilityError(false)
-
-    getBatchAvailability(dates, "LD")
-      .then((results) => {
-        if (controller.signal.aborted) return
-
-        const blocked = new Set<string>()
-        const instructorMap: Record<string, AssignedInstructor> = {}
-
-        results.forEach((r) => {
-          if (!r.hasInstructors || !r.availableOnDay) {
-            blocked.add(r.date)
-          }
-          if (r.assignedInstructor) {
-            instructorMap[r.date] = r.assignedInstructor
-          }
-        })
-
-        setUnavailableDates(blocked)
-        onInstructorsResolved(instructorMap)
-
-        selectedDays.forEach((d) => {
-          if (blocked.has(toDateStr(d))) onDeselect(d)
-        })
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setAvailabilityError(true)
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setIsLoadingAvailability(false)
-      })
-
-    return () => { controller.abort() }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calMonth])
-
-  const remaining = pkg.days - selectedDays.length
-  const done      = remaining === 0
-
-  const isUnavailable = (d: Date) => unavailableDates.has(toDateStr(d))
+  const subtotal = pkg.price * hours
 
   return (
     <div className="space-y-6 lg:space-y-8 animate-in fade-in slide-in-from-bottom-4">
       <SectionHeader
         step={2}
-        title="Select your days"
-        sub={`Pick ${pkg.days} ${pkg.days === 1 ? "day" : "days"} — at least ${MIN_ADVANCE_DAYS} days in advance. Sundays and unavailable days are blocked.`}
+        title="Hours & timing"
+        sub={`Minimum ${MIN_HOURS} hours per session. Pick your preferred date and start time.`}
       />
 
-      {/* Progress bar */}
-      <div className="flex items-center gap-3">
-        <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-          <div
-            className="h-full rounded-full bg-indigo-600 transition-all duration-300"
-            style={{ width: `${(selectedDays.length / pkg.days) * 100}%` }}
-          />
+      {/* Hours selector */}
+      <div className="flex items-center gap-4">
+        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Hours</p>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setHours(Math.max(MIN_HOURS, hours - 1))}
+            disabled={hours <= MIN_HOURS}
+            className="h-10 w-10 rounded-xl bg-slate-100 border border-slate-200 text-slate-500 flex items-center justify-center hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-30 transition-all font-bold text-lg"
+          >−</button>
+          <span className="w-10 text-center text-xl font-black text-slate-800">{hours}</span>
+          <button
+            onClick={() => setHours(hours + 1)}
+            className="h-10 w-10 rounded-xl bg-slate-100 border border-slate-200 text-slate-500 flex items-center justify-center hover:border-indigo-300 hover:text-indigo-600 transition-all font-bold text-lg"
+          >+</button>
         </div>
-        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 shrink-0">
-          {selectedDays.length}/{pkg.days}
-        </p>
+        <div className="ml-auto text-right">
+          <p className="text-[10px] text-slate-400 font-bold uppercase">Session total</p>
+          <p className="text-xl font-black text-indigo-600">£{subtotal.toLocaleString("en-GB")}</p>
+        </div>
       </div>
 
-      {/* Calendar — two-column on desktop: calendar left, chips + status right */}
+      {/* Calendar + time slots */}
       <div className="flex flex-col lg:flex-row lg:items-start gap-6">
-
-        {/* Calendar */}
         <div className="relative shrink-0">
-          {isLoadingAvailability && (
+          {checkingAvail && (
             <div className="absolute inset-0 z-10 rounded-2xl bg-white/70 flex items-center justify-center gap-2 backdrop-blur-[1px]">
               <Loader2 className="h-4 w-4 animate-spin text-indigo-500" />
-              <p className="text-[10px] font-bold text-indigo-600 uppercase tracking-wide">
-                Checking…
-              </p>
+              <p className="text-[10px] font-bold text-indigo-600 uppercase tracking-wide">Checking…</p>
             </div>
           )}
-          <div className={`transition-opacity ${isLoadingAvailability ? "opacity-40 pointer-events-none" : ""}`}>
+          <div className={`rounded-2xl overflow-hidden border border-slate-200 bg-white transition-opacity ${checkingAvail ? "opacity-40 pointer-events-none" : ""}`}>
             <Calendar
-              mode="multiple"
-              selected={selectedDays}
-              onSelect={(days) => {
-                if (!days) return
-                const added   = days.find((d) => !selectedDays.some((s) => s.toDateString() === d.toDateString()))
-                const removed = selectedDays.find((s) => !days.some((d) => d.toDateString() === s.toDateString()))
-                if (added)   onToggle(added)
-                if (removed) onToggle(removed)
+              mode="single"
+              selected={selectedDate}
+              onSelect={d => { setSelectedDate(d); setSelectedTime("") }}
+              disabled={d => {
+                const dd = new Date(d); dd.setHours(0,0,0,0)
+                return dd < earliest || dd.getDay() === 0 || dd.getDay() === 6
               }}
-              onMonthChange={(month) => {
-                const d = new Date(month)
-                d.setDate(1)
-                d.setHours(0, 0, 0, 0)
-                setCalMonth(d)
-              }}
-              disabled={(date) => {
-                const d = new Date(date)
-                d.setHours(0, 0, 0, 0)
-                if (d < earliest)    return true
-                if (d.getDay() === 0) return true
-                if (isUnavailable(d)) return true
-                if (!selectedDays.some((s) => s.toDateString() === d.toDateString()) && selectedDays.length >= pkg.days) return true
-                return false
-              }}
+              className="p-3"
             />
           </div>
         </div>
 
-        {/* Right panel: chips + status */}
-        <div className="flex-1 space-y-4 lg:pt-2">
-          {availabilityError && (
-            <StatusBanner variant="warning">
-              Couldn't load availability — please try again or contact us directly.
-            </StatusBanner>
-          )}
-
-          {/* Selected day chips */}
-          {selectedDays.length > 0 ? (
-            <div className="flex flex-wrap gap-2 animate-in fade-in">
-              {[...selectedDays]
-                .sort((a, b) => a.getTime() - b.getTime())
-                .map((d) => (
-                  <div
-                    key={d.toISOString()}
-                    className="flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-100 pl-3 pr-1.5 py-1"
-                  >
-                    <span className="text-[10px] font-black text-indigo-700 uppercase">
-                      {formatShortDate(d)}
-                    </span>
-                    <button
-                      onClick={() => onToggle(d)}
-                      className="h-4 w-4 rounded-full bg-indigo-200 text-indigo-600 flex items-center justify-center hover:bg-red-200 hover:text-red-600 transition-colors"
-                      aria-label={`Remove ${formatShortDate(d)}`}
-                    >
-                      <X className="h-2.5 w-2.5" />
-                    </button>
-                  </div>
-                ))}
-            </div>
-          ) : (
+        <div className="flex-1 space-y-4">
+          {!selectedDate ? (
             <p className="text-[11px] font-bold text-slate-300 uppercase tracking-widest">
-              No days selected yet
+              <span className="lg:hidden">↑ Select a date to see times</span>
+              <span className="hidden lg:inline">← Select a date to see times</span>
             </p>
-          )}
-
-          {/* Status message */}
-          {done ? (
-            <StatusBanner variant="success">
-              All {pkg.days} {pkg.days === 1 ? "day" : "days"} selected — tap Continue.
-            </StatusBanner>
-          ) : selectedDays.length > 0 ? (
-            <StatusBanner variant="neutral">
-              {selectedDays.length} of {pkg.days} selected — pick {remaining} more.
-            </StatusBanner>
+          ) : noInstructors ? (
+            <StatusBanner variant="error">No instructors available for this category on this date.</StatusBanner>
+          ) : !availableOnDay ? (
+            <StatusBanner variant="warning">No availability on this day — please choose another.</StatusBanner>
           ) : (
-            <StatusBanner variant="neutral">
-              Tap dates on the calendar to select your {pkg.days} training {pkg.days === 1 ? "day" : "days"}.
-              Greyed-out dates have no instructor available.
-            </StatusBanner>
+            <>
+              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                Available start times — {formatShortDate(selectedDate)}
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                {WORKING_HOURS.map((time, idx) => {
+                  const range      = WORKING_HOURS.slice(idx, idx + hours)
+                  const blocked    = range.some(t => busySlots.includes(t))
+                  const outOfBounds = range.length < hours
+                  const disabled   = blocked || outOfBounds
+                  return (
+                    <button
+                      key={time}
+                      disabled={disabled}
+                      onClick={() => setSelectedTime(time)}
+                      className={`h-11 rounded-xl border text-[11px] font-black transition-all ${
+                        disabled
+                          ? "border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed"
+                          : selectedTime === time
+                            ? "border-indigo-600 bg-indigo-600 text-white shadow-sm"
+                            : "border-slate-200 bg-white text-slate-600 hover:border-indigo-300 hover:text-indigo-600"
+                      }`}
+                    >
+                      {disabled ? "—" : time}
+                    </button>
+                  )
+                })}
+              </div>
+
+              {selectedDate && selectedTime && (
+                <StatusBanner variant="success">
+                  Session on {formatShortDate(selectedDate)} at {selectedTime} — {hours}h. Tap Continue.
+                </StatusBanner>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -556,7 +611,7 @@ function DaySelectionStep({
   )
 }
 
-// ─── Step 3: Personal details ────────────────────────────────────────────────
+// ─── Step 3: Personal details ─────────────────────────────────────────────────
 
 function PersonalDetailsStep({
   formData, setFormData, phoneError, onPhoneBlur,
@@ -566,73 +621,164 @@ function PersonalDetailsStep({
   phoneError:  string
   onPhoneBlur: () => void
 }) {
-  const field = (
-    label: string,
-    key: keyof FormData,
-    placeholder: string,
-    type = "text",
-    error?: string,
-  ) => (
-    <div className="space-y-2 lg:space-y-3">
-      <Label className="text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1">
-        {label}
-      </Label>
-      <Input
-        type={type}
-        placeholder={placeholder}
-        value={formData[key]}
-        onChange={(e) => setFormData({ ...formData, [key]: e.target.value })}
-        onBlur={key === "phone" ? onPhoneBlur : undefined}
-        className={`h-14 rounded-xl bg-slate-50/50 text-slate-900 focus:bg-white focus:ring-indigo-600 ${
-          error ? "border-red-400 focus:ring-red-400" : "border-slate-200"
-        }`}
-      />
-      {error && (
-        <p className="text-[10px] text-red-500 font-bold uppercase tracking-wide flex items-center gap-1 ml-1">
-          <AlertCircle className="h-3 w-3" /> {error}
-        </p>
-      )}
-    </div>
-  )
-
   return (
     <div className="space-y-6 lg:space-y-8 animate-in fade-in slide-in-from-bottom-4">
       <SectionHeader step={3} title="Your details" />
-      <div className="grid gap-5 lg:gap-8 sm:grid-cols-2">
-        {field("First name", "firstName", "Jane")}
-        {field("Last name",  "lastName",  "Doe")}
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label className="text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1">First name</Label>
+          <Input
+            placeholder="Jane"
+            value={formData.firstName}
+            onChange={e => setFormData({ ...formData, firstName: e.target.value })}
+            className="h-14 rounded-xl bg-slate-50/50 text-slate-900 focus:bg-white border-slate-200"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label className="text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1">Last name</Label>
+          <Input
+            placeholder="Smith"
+            value={formData.lastName}
+            onChange={e => setFormData({ ...formData, lastName: e.target.value })}
+            className="h-14 rounded-xl bg-slate-50/50 text-slate-900 focus:bg-white border-slate-200"
+          />
+        </div>
       </div>
-      <div className="grid gap-5 lg:gap-8 sm:grid-cols-2">
-        {field("Email address", "email", "jane@example.com", "email")}
-        {field("Cell number",   "phone", "081 000 0000",     "tel",  phoneError)}
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label className="text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1">Email address</Label>
+          <Input
+            type="email"
+            placeholder="jane@example.com"
+            value={formData.email}
+            onChange={e => setFormData({ ...formData, email: e.target.value })}
+            className="h-14 rounded-xl bg-slate-50/50 text-slate-900 focus:bg-white border-slate-200"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label className="text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1">Mobile number</Label>
+          <Input
+            type="tel"
+            placeholder="07700 900000"
+            value={formData.phone}
+            onChange={e => setFormData({ ...formData, phone: e.target.value })}
+            onBlur={onPhoneBlur}
+            className={`h-14 rounded-xl bg-slate-50/50 text-slate-900 focus:bg-white ${phoneError ? "border-red-400" : "border-slate-200"}`}
+          />
+          {phoneError && (
+            <p className="text-[10px] text-red-500 font-bold uppercase tracking-wide flex items-center gap-1 ml-1">
+              <AlertCircle className="h-3 w-3" /> {phoneError}
+            </p>
+          )}
+        </div>
       </div>
-      {field("Pickup address", "location", "123 Street Name, Suburb, City")}
+
+      <div className="space-y-2">
+        <Label className="text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1">Pickup address</Label>
+        <Input
+          placeholder="123 High Street, Anytown, AB1 2CD"
+          value={formData.location}
+          onChange={e => setFormData({ ...formData, location: e.target.value })}
+          className="h-14 rounded-xl bg-slate-50/50 text-slate-900 focus:bg-white border-slate-200"
+        />
+      </div>
+
+      {/* Practical test question */}
+      <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/50 p-5">
+        <div className="flex items-center gap-2">
+          <CalendarDays className="h-4 w-4 text-indigo-400" />
+          <p className="text-[11px] font-black uppercase tracking-widest text-slate-600">
+            Have you booked your practical driving test?
+          </p>
+        </div>
+
+        <div className="flex gap-2">
+          {(["yes", "no"] as const).map(opt => (
+            <button
+              key={opt}
+              type="button"
+              onClick={() => setFormData({ ...formData, hasPracticalTest: opt, practicalTestDate: opt === "no" ? "" : formData.practicalTestDate })}
+              className={`flex-1 h-11 rounded-xl border text-[11px] font-black uppercase tracking-widest transition-all ${
+                formData.hasPracticalTest === opt
+                  ? "border-indigo-600 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-600"
+                  : "border-slate-200 bg-white text-slate-400 hover:border-indigo-300 hover:text-slate-600"
+              }`}
+            >
+              {opt === "yes" ? "Yes — I have a test date" : "No — not yet"}
+            </button>
+          ))}
+        </div>
+
+        {formData.hasPracticalTest === "yes" && (
+          <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
+            <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Test date</Label>
+            <Input
+              type="date"
+              value={formData.practicalTestDate}
+              min={new Date().toISOString().split("T")[0]}
+              onChange={e => setFormData({ ...formData, practicalTestDate: e.target.value })}
+              className="h-12 rounded-xl bg-white border-indigo-200 text-slate-800 focus:border-indigo-400 focus:ring-indigo-100"
+            />
+            {formData.practicalTestDate && (
+              <p className="text-[10px] text-indigo-600 font-bold uppercase tracking-wide ml-1">
+                ✓ We'll make sure you're test-ready by{" "}
+                {new Date(formData.practicalTestDate + "T00:00:00").toLocaleDateString("en-GB", {
+                  weekday: "long", day: "numeric", month: "long", year: "numeric",
+                })}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
 
-// ─── Step 4: Payment ─────────────────────────────────────────────────────────
+// ─── Step 4: Payment ──────────────────────────────────────────────────────────
 
 function PaymentStep({
-  selected, onSelect, total,
-}: { selected: string | null; onSelect: (id: string) => void; total: string }) {
-  return (
-    <div className="space-y-6 lg:space-y-10 animate-in fade-in slide-in-from-bottom-4">
-      <SectionHeader step={4} title="Payment method" sub={`How would you like to settle ${total}?`} />
+  selected,
+  onSelect,
+  total,
+  cardDetails,
+  setCardDetails,
+}: {
+  selected:       string | null
+  onSelect:       (id: string) => void
+  total:          string
+  cardDetails:    CardDetails
+  setCardDetails: (d: CardDetails) => void
+}) {
+  const formatCardNumber = (v: string) => {
+    const digits = v.replace(/\D/g, "").slice(0, 16)
+    return digits.replace(/(.{4})/g, "$1 ").trim()
+  }
 
-      <div className="grid grid-cols-2 gap-3 lg:gap-4">
-        {LD_PAYMENT_METHODS.map(({ id, label, icon: Icon, description }) => (
+  const formatExpiry = (v: string) => {
+    const digits = v.replace(/\D/g, "").slice(0, 4)
+    if (digits.length >= 3) return `${digits.slice(0, 2)}/${digits.slice(2)}`
+    return digits
+  }
+
+  return (
+    <div className="space-y-6 lg:space-y-8 animate-in fade-in slide-in-from-bottom-4">
+      <SectionHeader step={4} title="Payment" sub={`Total: ${total}`} />
+
+      <div className="grid grid-cols-2 gap-3">
+        {PAYMENT_METHODS.map(({ id, label, icon: Icon, description }) => (
           <button
             key={id}
             onClick={() => onSelect(id)}
-            className={`p-5 lg:p-8 rounded-2xl border text-left transition-all group active:scale-[0.97] ${
+            className={`p-5 rounded-2xl border text-left transition-all group active:scale-[0.97] ${
               selected === id
                 ? "border-indigo-600 bg-indigo-50 shadow-md ring-1 ring-indigo-600"
                 : "border-slate-100 bg-slate-50 hover:border-indigo-300 hover:bg-white hover:shadow-md"
             }`}
           >
             <div
-              className={`h-10 w-10 lg:h-12 lg:w-12 rounded-xl flex items-center justify-center mb-3 lg:mb-4 transition-colors ${
+              className={`h-10 w-10 rounded-xl flex items-center justify-center mb-3 transition-colors ${
                 selected === id
                   ? "bg-indigo-600 text-white"
                   : "bg-white text-slate-400 group-hover:text-indigo-600 border border-slate-100"
@@ -643,78 +789,85 @@ function PaymentStep({
             <p className={`text-sm font-black uppercase tracking-widest ${selected === id ? "text-indigo-600" : "text-slate-900"}`}>
               {label}
             </p>
-            <p className="text-[10px] text-slate-400 font-bold mt-1 uppercase">{description}</p>
+            <p className="text-[10px] text-slate-400 font-bold mt-1">{description}</p>
           </button>
         ))}
       </div>
 
-      {selected === "eft" && (
-        <StatusBanner variant="neutral">
-          You'll receive our banking details on the next screen. Your booking is only confirmed once
-          proof of payment is received.
-        </StatusBanner>
-      )}
       {selected === "cash" && (
         <StatusBanner variant="success">
-          Cash payment is due on your first session. Your booking will be confirmed immediately.
+          Cash payment is due before or at the start of your lesson. Your booking will be confirmed immediately.
         </StatusBanner>
       )}
-    </div>
-  )
-}
 
-// ─── Proof of payment screen ──────────────────────────────────────────────────
+      {/* Card form (test / dummy) */}
+      {selected === "card" && (
+        <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-5 space-y-4 animate-in fade-in slide-in-from-bottom-2">
+          <div className="flex items-center gap-2 mb-1">
+            <Lock className="h-3.5 w-3.5 text-slate-400" />
+            <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Card Details</p>
+            <span className="ml-auto text-[9px] font-black uppercase tracking-widest text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+              Test mode — no charges
+            </span>
+          </div>
 
-function ProofScreen({ bookingRef, total, email }: { bookingRef: string; total: string; email: string }) {
-  return (
-    <div className="space-y-10 animate-in fade-in slide-in-from-bottom-4 max-w-lg mx-auto text-center">
-      <div className="h-20 w-20 rounded-full bg-indigo-100 flex items-center justify-center mx-auto">
-        <Banknote className="h-9 w-9 text-indigo-600" />
-      </div>
-      <div>
-        <p className="text-[10px] font-black uppercase tracking-widest text-indigo-400 mb-2">EFT Payment</p>
-        <h3 className="text-2xl font-black uppercase tracking-tight text-slate-900">Send Proof of Payment</h3>
-        <p className="text-slate-500 mt-3 text-sm font-medium leading-relaxed">
-          Once you've made your EFT of{" "}
-          <span className="font-black text-slate-900">{total}</span>, WhatsApp your proof to:
-        </p>
-      </div>
-      <div className="p-8 rounded-2xl border-2 border-indigo-200 bg-indigo-50/50 space-y-4">
-        <div className="space-y-1">
-          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Bank</p>
-          <p className="text-2xl font-black tracking-tight text-indigo-600">Standard Bank</p>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Card number</Label>
+              <div className="relative">
+                <Input
+                  placeholder="4242 4242 4242 4242"
+                  value={cardDetails.number}
+                  onChange={e => setCardDetails({ ...cardDetails, number: formatCardNumber(e.target.value) })}
+                  className="h-12 rounded-xl bg-white border-slate-200 text-slate-800 font-mono tracking-wider pl-4 pr-10 focus:border-indigo-400"
+                  maxLength={19}
+                />
+                <CreditCard className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-300" />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Cardholder name</Label>
+              <Input
+                placeholder="Jane Smith"
+                value={cardDetails.name}
+                onChange={e => setCardDetails({ ...cardDetails, name: e.target.value })}
+                className="h-12 rounded-xl bg-white border-slate-200 text-slate-800 focus:border-indigo-400"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Expiry</Label>
+                <Input
+                  placeholder="MM/YY"
+                  value={cardDetails.expiry}
+                  onChange={e => setCardDetails({ ...cardDetails, expiry: formatExpiry(e.target.value) })}
+                  className="h-12 rounded-xl bg-white border-slate-200 text-slate-800 font-mono focus:border-indigo-400"
+                  maxLength={5}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">CVC</Label>
+                <div className="relative">
+                  <Input
+                    placeholder="123"
+                    value={cardDetails.cvc}
+                    onChange={e => setCardDetails({ ...cardDetails, cvc: e.target.value.replace(/\D/g, "").slice(0, 4) })}
+                    className="h-12 rounded-xl bg-white border-slate-200 text-slate-800 font-mono focus:border-indigo-400"
+                    maxLength={4}
+                  />
+                  <Shield className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-300" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wide">
+            Use 4242 4242 4242 4242 / 12/28 / 123 to test a successful payment.
+          </p>
         </div>
-        <div className="h-px bg-indigo-100" />
-        <div className="space-y-1">
-          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Account Number</p>
-          <p className="text-2xl font-black tracking-tight text-indigo-600">251113183</p>
-        </div>
-        <div className="h-px bg-indigo-100" />
-        <div className="space-y-1">
-          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">WhatsApp Proof to</p>
-          
-            <button
-              onClick={() => window.open("https://wa.me/27824406585", "_blank")}
-              className="text-2xl font-black tracking-tight text-indigo-600 underline underline-offset-4 hover:text-indigo-800 transition-colors"
-            >
-              082 440 6585
-            </button>
-        </div>
-      </div>
-      <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Booking Reference</p>
-        <p className="text-xl font-black tracking-widest text-slate-900">{bookingRef}</p>
-        <p className="text-[10px] text-slate-400 font-bold uppercase">Include this with your proof of payment</p>
-      </div>
-      <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-100 text-left space-y-2">
-        <p className="text-[10px] font-black uppercase tracking-widest text-emerald-600">What happens next</p>
-        <ul className="text-[11px] text-emerald-800 font-bold uppercase space-y-1.5 leading-relaxed">
-          <li>→ WhatsApp your proof to 082 440 6585</li>
-          <li>→ Include reference <span className="text-emerald-600">{bookingRef}</span></li>
-          <li>→ We'll confirm your sessions within 2 business hours</li>
-          <li>→ Confirmation will be sent to <span className="text-emerald-600">{email}</span></li>
-        </ul>
-      </div>
+      )}
     </div>
   )
 }
@@ -722,8 +875,16 @@ function ProofScreen({ bookingRef, total, email }: { bookingRef: string; total: 
 // ─── Success screen ───────────────────────────────────────────────────────────
 
 function SuccessScreen({
-  bookingRef, total, email, isCash,
-}: { bookingRef: string; total: string; email: string; isCash: boolean }) {
+  bookingRef, total, email, pkg, sessionDate, sessionTime, hours,
+}: {
+  bookingRef:  string
+  total:       string
+  email:       string
+  pkg:         UKPackage
+  sessionDate: Date | undefined
+  sessionTime: string
+  hours:       number
+}) {
   return (
     <div className="rounded-[3rem] bg-indigo-600 p-12 lg:p-16 text-center shadow-2xl shadow-indigo-200 animate-in zoom-in duration-500">
       <div className="mx-auto h-24 w-24 bg-white rounded-full flex items-center justify-center mb-10 shadow-xl">
@@ -732,11 +893,9 @@ function SuccessScreen({
       <h3 className="text-4xl lg:text-5xl font-[950] uppercase tracking-tighter text-white">
         Booking Confirmed.
       </h3>
-      <p className="text-indigo-100 mt-6 uppercase text-[11px] tracking-[0.2em] font-bold max-w-sm mx-auto leading-relaxed">
-        Your Lifestyle Driving sessions have been logged.{" "}
-        {isCash
-          ? "Cash payment is due on your first session."
-          : "Our coordinator will confirm once proof of payment is received."}
+      <p className="text-indigo-100 mt-4 uppercase text-[11px] tracking-[0.2em] font-bold max-w-sm mx-auto leading-relaxed">
+        {pkg.category} — {pkg.label}
+        {sessionDate && ` · ${formatShortDate(sessionDate)} at ${sessionTime} (${hours}h)`}
       </p>
       <div className="mt-6 inline-block px-6 py-2 rounded-xl bg-white/10 border border-white/20">
         <p className="text-[10px] text-indigo-200 font-black uppercase tracking-widest">Total: {total}</p>
@@ -746,7 +905,7 @@ function SuccessScreen({
         <p className="text-2xl font-black tracking-widest text-white">{bookingRef}</p>
       </div>
       <p className="mt-6 text-[10px] text-indigo-200 font-bold uppercase tracking-wide">
-        A confirmation has been sent to {email}
+        Confirmation sent to {email}
       </p>
       <div className="mt-8">
         <Button
@@ -754,7 +913,7 @@ function SuccessScreen({
           onClick={() => window.location.reload()}
           className="h-14 rounded-2xl border-white/30 bg-white/10 text-white hover:bg-white hover:text-indigo-600 uppercase text-[11px] font-black tracking-widest px-10"
         >
-          Book Another Course
+          Book Another Lesson
         </Button>
       </div>
     </div>
@@ -765,111 +924,134 @@ function SuccessScreen({
 // Main component
 // ---------------------------------------------------------------------------
 
-export default function LifestyleBookingForm() {
-  const [step, setStep]                   = useState(0)
-  const [popiaConsent, setPopiaConsent]   = useState(false)
-  const [selectedPkg, setSelectedPkg]     = useState<LDPackage | null>(null)
-  const [selectedDays, setSelectedDays]   = useState<Date[]>([])
-  const [sessionInstructors, setSessionInstructors] = useState<Record<string, AssignedInstructor>>({})
-  const [formData, setFormData]           = useState<FormData>({
-    firstName: "", lastName: "", email: "", phone: "", location: "",
+export default function BookingForm() {
+  const [step, setStep]                 = useState(0)
+  const [gdprConsent, setGdprConsent]   = useState(false)
+  const [selectedPkg, setSelectedPkg]   = useState<UKPackage | null>(null)
+  const [hours, setHours]               = useState(MIN_HOURS)
+
+  // Scheduling
+  const [selectedDate, setSelectedDate]     = useState<Date | undefined>()
+  const [selectedTime, setSelectedTime]     = useState("")
+  const [busySlots, setBusySlots]           = useState<string[]>([])
+  const [checkingAvail, setCheckingAvail]   = useState(false)
+  const [availableOnDay, setAvailableOnDay] = useState(true)
+  const [noInstructors, setNoInstructors]   = useState(false)
+  const [assignedInstructor, setAssignedInstructor] = useState<AssignedInstructor | null>(null)
+
+  const [formData, setFormData] = useState<FormData>({
+    firstName: "", lastName: "", email: "", phone: "",
+    location: "", practicalTestDate: "", hasPracticalTest: "",
   })
-  const [phoneError, setPhoneError]       = useState("")
+  const [phoneError, setPhoneError]     = useState("")
   const [paymentMethod, setPaymentMethod] = useState<string | null>(null)
-  const [isSubmitting, setIsSubmitting]   = useState(false)
-  const [submitted, setSubmitted]         = useState(false)
-  const [showProofScreen, setShowProofScreen] = useState(false)
-  const [bookingRef, setBookingRef]       = useState("")
+  const [cardDetails, setCardDetails]   = useState<CardDetails>({ number: "", name: "", expiry: "", cvc: "" })
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitted, setSubmitted]       = useState(false)
+  const [bookingRef, setBookingRef]     = useState("")
 
-  const total = selectedPkg ? `R${selectedPkg.price.toLocaleString("en-ZA")}` : "R0"
+  const abortRef = useRef<AbortController | null>(null)
 
-  const toggleDay = (d: Date) => {
-    setSelectedDays((prev) => {
-      const exists = prev.some((s) => s.toDateString() === d.toDateString())
-      if (exists) return prev.filter((s) => s.toDateString() !== d.toDateString())
-      if (prev.length >= (selectedPkg?.days ?? 0)) return prev
-      return [...prev, d]
-    })
-  }
+  const total = selectedPkg ? `£${(selectedPkg.price * hours).toLocaleString("en-GB")}` : "£0"
 
-  const deselectDay = (d: Date) => {
-    setSelectedDays((prev) => prev.filter((s) => s.toDateString() !== d.toDateString()))
-  }
-
-  const handleInstructorsResolved = (map: Record<string, AssignedInstructor>) => {
-    setSessionInstructors((prev) => ({ ...prev, ...map }))
-  }
-
+  // Availability check when date changes
   useEffect(() => {
-    setSelectedDays([])
-    setSessionInstructors({})
-  }, [selectedPkg?.id])
+    if (!selectedDate || !selectedPkg) return
+    if (abortRef.current) abortRef.current.abort()
+    const ctrl = new AbortController()
+    abortRef.current = ctrl
+
+    setCheckingAvail(true)
+    setBusySlots([])
+    setSelectedTime("")
+    setAssignedInstructor(null)
+
+    getBatchAvailability([toDateStr(selectedDate)], selectedPkg.category)
+      .then(results => {
+        if (ctrl.signal.aborted) return
+        const r = results[0]
+        if (!r) return
+        setBusySlots(r.busySlots)
+        setAvailableOnDay(r.availableOnDay)
+        setNoInstructors(!r.hasInstructors)
+        if (r.assignedInstructor) setAssignedInstructor(r.assignedInstructor)
+      })
+      .catch(() => {})
+      .finally(() => { if (!ctrl.signal.aborted) setCheckingAvail(false) })
+
+    return () => ctrl.abort()
+  }, [selectedDate, selectedPkg])
 
   const handlePhoneBlur = () => {
-    if (formData.phone && !isValidSAPhone(formData.phone))
-      setPhoneError("Enter a valid SA number: 081 000 0000 or +27 81 000 0000")
+    if (formData.phone && !isValidUKPhone(formData.phone))
+      setPhoneError("Enter a valid UK mobile number: 07700 900000")
     else setPhoneError("")
   }
 
+  const isCardValid = () => {
+    if (paymentMethod !== "card") return true
+    const digits = cardDetails.number.replace(/\s/g, "")
+    return digits.length === 16 && cardDetails.name.trim().length > 1 &&
+      /^\d{2}\/\d{2}$/.test(cardDetails.expiry) && cardDetails.cvc.length >= 3
+  }
+
   const canProceed = (): boolean => {
-    if (step === 0) return popiaConsent
+    if (step === 0) return gdprConsent
     if (step === 1) return !!selectedPkg
-    if (step === 2) return selectedDays.length === (selectedPkg?.days ?? -1)
-    if (step === 3) return (
-      !!formData.firstName && !!formData.lastName &&
-      !!formData.email && isValidSAPhone(formData.phone) &&
-      !!formData.location
-    )
-    if (step === 4) return !!paymentMethod
+    if (step === 2) return !!selectedDate && !!selectedTime && availableOnDay && !noInstructors
+    if (step === 3) {
+      const baseValid = !!formData.firstName && !!formData.lastName &&
+        !!formData.email && isValidUKPhone(formData.phone) && !!formData.location &&
+        formData.hasPracticalTest !== ""
+      const testDateValid = formData.hasPracticalTest === "no" ||
+        (formData.hasPracticalTest === "yes" && !!formData.practicalTestDate)
+      return baseValid && testDateValid
+    }
+    if (step === 4) return !!paymentMethod && isCardValid()
     return true
   }
 
-  const handleSubmit = async (method: string) => {
-    if (!selectedPkg) return
+  const handleSubmit = async () => {
+    if (!selectedPkg || !selectedDate) return
     setIsSubmitting(true)
-    const isCash          = method === "cash"
-    const ref             = generateRef()
+    const ref = generateRef()
     setBookingRef(ref)
-    const normalisedPhone = normaliseSAPhone(formData.phone) ?? formData.phone
-
-    const sortedDays = [...selectedDays].sort((a, b) => a.getTime() - b.getTime())
+    const normalisedPhone = normaliseUKPhone(formData.phone) ?? formData.phone
 
     const payload = {
-      package:       selectedPkg.label,
-      totalHours:    selectedPkg.days,
-      firstName:     formData.firstName,
-      lastName:      formData.lastName,
-      email:         formData.email,
-      phone:         normalisedPhone,
-      pickupAddress: formData.location,
-      paymentMethod: method,
-      paid:          isCash ? 1 : 0,
-      sessions: sortedDays.map((d) => {
-        const dateStr    = toDateStr(d)
-        const instructor = sessionInstructors[dateStr]
-        return {
-          date:                dateStr,
-          formattedDate:       d.toLocaleDateString("en-ZA", { weekday: "long", day: "2-digit", month: "short" }),
-          time:                "08:00",
-          duration:            "10h",
-          instructorFirstName: instructor?.firstName ?? "",
-          instructorLastName:  instructor?.lastName  ?? "",
-          instructorPhone:     instructor?.phone     ?? "",
-        }
-      }),
+      package:           selectedPkg.label,
+      licenceCategory:   selectedPkg.category,
+      totalHours:        hours,
+      firstName:         formData.firstName,
+      lastName:          formData.lastName,
+      email:             formData.email,
+      phone:             normalisedPhone,
+      pickupAddress:     formData.location,
+      paymentMethod:     paymentMethod,
+      paid:              paymentMethod === "card" ? 1 : 0,
+      hasPracticalTest:  formData.hasPracticalTest,
+      practicalTestDate: formData.practicalTestDate || null,
+      sessions: [{
+        date:                toDateStr(selectedDate),
+        formattedDate:       selectedDate.toLocaleDateString("en-GB", { weekday: "long", day: "2-digit", month: "short" }),
+        time:                selectedTime,
+        duration:            `${hours}h`,
+        instructorFirstName: assignedInstructor?.firstName ?? "",
+        instructorLastName:  assignedInstructor?.lastName  ?? "",
+        instructorPhone:     assignedInstructor?.phone     ?? "",
+      }],
       bookingRef: ref,
-      timestamp:  new Date().toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" }),
+      timestamp:  new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
     }
 
     try {
       const res = await fetch(BOOKING_API, {
-        method:  "POST",
+        method: "POST",
         headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify(payload),
+        body: JSON.stringify(payload),
       })
       if (res.ok) {
-        if (isCash) setSubmitted(true)
-        else        setShowProofScreen(true)
+        setSubmitted(true)
       } else {
         alert("Booking failed. Please try again.")
       }
@@ -881,46 +1063,44 @@ export default function LifestyleBookingForm() {
   }
 
   const handleNext = () => {
-    if (step === TOTAL_STEPS - 1) handleSubmit(paymentMethod!)
-    else setStep((s) => s + 1)
+    if (step === TOTAL_STEPS - 1) handleSubmit()
+    else setStep(s => s + 1)
   }
 
   if (submitted) return (
     <SuccessScreen
-      bookingRef={bookingRef} total={total}
-      email={formData.email} isCash={paymentMethod === "cash"}
+      bookingRef={bookingRef}
+      total={total}
+      email={formData.email}
+      pkg={selectedPkg!}
+      sessionDate={selectedDate}
+      sessionTime={selectedTime}
+      hours={hours}
     />
-  )
-
-  if (showProofScreen) return (
-    <div className="flex flex-col gap-10">
-      <div className="bg-white border border-slate-200 rounded-[2rem] shadow-xl shadow-slate-100 p-6 lg:p-12">
-        <ProofScreen bookingRef={bookingRef} total={total} email={formData.email} />
-      </div>
-    </div>
   )
 
   return (
     <div className="flex flex-col gap-10">
       <div className="bg-white border border-slate-200 rounded-[2rem] shadow-xl shadow-slate-100 p-5 lg:p-12">
-
         <StepBar step={step} />
 
-        {step === 0 && (
-          <PopiaStep agreed={popiaConsent} onAgree={setPopiaConsent} />
-        )}
+        {step === 0 && <ConsentStep agreed={gdprConsent} onAgree={setGdprConsent} />}
 
-        {step === 1 && (
-          <PackageStep selected={selectedPkg} onSelect={setSelectedPkg} />
-        )}
+        {step === 1 && <LicenceStep selected={selectedPkg} onSelect={p => { setSelectedPkg(p); setSelectedDate(undefined); setSelectedTime("") }} />}
 
         {step === 2 && selectedPkg && (
-          <DaySelectionStep
+          <HoursScheduleStep
             pkg={selectedPkg}
-            selectedDays={selectedDays}
-            onToggle={toggleDay}
-            onDeselect={deselectDay}
-            onInstructorsResolved={handleInstructorsResolved}
+            hours={hours}
+            setHours={h => { setHours(h); setSelectedTime("") }}
+            selectedDate={selectedDate}
+            setSelectedDate={d => { setSelectedDate(d); setSelectedTime("") }}
+            selectedTime={selectedTime}
+            setSelectedTime={setSelectedTime}
+            busySlots={busySlots}
+            checkingAvail={checkingAvail}
+            availableOnDay={availableOnDay}
+            noInstructors={noInstructors}
           />
         )}
 
@@ -938,14 +1118,16 @@ export default function LifestyleBookingForm() {
             selected={paymentMethod}
             onSelect={setPaymentMethod}
             total={total}
+            cardDetails={cardDetails}
+            setCardDetails={setCardDetails}
           />
         )}
 
-        {/* ── Navigation ── */}
+        {/* Navigation */}
         <div className="mt-8 lg:mt-16 flex items-center justify-between border-t border-slate-100 pt-6 lg:pt-10">
           <Button
             variant="ghost"
-            onClick={() => setStep((s) => s - 1)}
+            onClick={() => setStep(s => s - 1)}
             disabled={step === 0 || isSubmitting}
             className="text-slate-400 hover:text-slate-900 uppercase text-[10px] font-black tracking-widest"
           >
@@ -961,9 +1143,7 @@ export default function LifestyleBookingForm() {
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <>
-                {step === TOTAL_STEPS - 1
-                  ? paymentMethod === "cash" ? "Confirm Booking" : "Proceed to Payment"
-                  : "Next Step"}{" "}
+                {step === TOTAL_STEPS - 1 ? "Confirm Booking" : "Next Step"}{" "}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </>
             )}
@@ -975,15 +1155,19 @@ export default function LifestyleBookingForm() {
       {selectedPkg && step >= 1 && (
         <div className="rounded-[2rem] border border-slate-100 bg-slate-50/50 p-5 lg:p-8 flex flex-wrap gap-6 justify-between animate-in fade-in">
           <div>
-            <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Package</p>
-            <p className="text-sm font-black uppercase text-slate-900">{selectedPkg.label}</p>
+            <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Category</p>
+            <p className="text-sm font-black uppercase text-slate-900">{selectedPkg.category}</p>
           </div>
           <div>
-            <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Days booked</p>
-            <p className="text-sm font-black uppercase text-slate-900">
-              {selectedDays.length}/{selectedPkg.days}
-            </p>
+            <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Hours</p>
+            <p className="text-sm font-black uppercase text-slate-900">{hours}h</p>
           </div>
+          {selectedDate && selectedTime && (
+            <div>
+              <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Session</p>
+              <p className="text-sm font-black uppercase text-slate-900">{formatShortDate(selectedDate)} @ {selectedTime}</p>
+            </div>
+          )}
           <div>
             <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Total</p>
             <p className="text-sm font-black uppercase text-indigo-600">{total}</p>
@@ -992,7 +1176,7 @@ export default function LifestyleBookingForm() {
             <div>
               <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Payment</p>
               <p className="text-sm font-black uppercase text-slate-900">
-                {LD_PAYMENT_METHODS.find((m) => m.id === paymentMethod)?.label}
+                {PAYMENT_METHODS.find(m => m.id === paymentMethod)?.label}
               </p>
             </div>
           )}

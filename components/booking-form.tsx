@@ -19,82 +19,49 @@ import { getBatchAvailability, type AssignedInstructor } from "@/app/actions/ins
 
 const BOOKING_API = "/api/booking"
 
-// UK Driving licence categories
-const UK_PACKAGES = [
-  // Car
+// Licence categories — Step 1
+const LICENCE_CATEGORIES = [
   {
-    id:       "cat-b",
-    category: "Category B",
-    label:    "Car — Manual",
-    sub:      "Standard manual car licence (most common). Vehicles up to 3,500 kg.",
-    price:    38,
-    unit:     "per hour",
-    badge:    "Most popular",
-    group:    "Car",
+    id:    "car" as const,
+    label: "Car",
+    sub:   "Category B — manual or automatic",
   },
   {
-    id:       "cat-b-auto",
-    category: "Category B (Auto)",
-    label:    "Car — Automatic",
-    sub:      "Automatic transmission only. Great for nervous starters.",
-    price:    38,
-    unit:     "per hour",
-    badge:    null,
-    group:    "Car",
+    id:    "motorcycle" as const,
+    label: "Motorcycle",
+    sub:   "Category AM, A1, A2 or A",
   },
-  // Motorcycle
-  {
-    id:       "cat-am",
-    category: "Category AM",
-    label:    "Moped / Light Quad",
-    sub:      "Up to 50cc mopeds and light quad bikes. Min. age 16.",
-    price:    32,
-    unit:     "per hour",
-    badge:    null,
-    group:    "Motorcycle",
-  },
-  {
-    id:       "cat-a1",
-    category: "Category A1",
-    label:    "Light Motorcycle",
-    sub:      "Up to 125cc, max 11 kW. Min. age 17.",
-    price:    34,
-    unit:     "per hour",
-    badge:    null,
-    group:    "Motorcycle",
-  },
-  {
-    id:       "cat-a2",
-    category: "Category A2",
-    label:    "Medium Motorcycle",
-    sub:      "Up to 35 kW. Min. age 19.",
-    price:    36,
-    unit:     "per hour",
-    badge:    null,
-    group:    "Motorcycle",
-  },
-  {
-    id:       "cat-a",
-    category: "Category A",
-    label:    "Full Motorcycle",
-    sub:      "Unrestricted motorcycles. Min. age 24 (direct access) or 21 (progressive).",
-    price:    40,
-    unit:     "per hour",
-    badge:    null,
-    group:    "Motorcycle",
-  },
-] as const
+]
 
-// Fixed session durations available per booking
-const SESSION_OPTIONS = [
-  { hours: 1, label: "1 Hour",  sub: "Perfect for a focused skill session" },
-  { hours: 2, label: "2 Hours", sub: "Recommended for most learners", badge: "Best value" },
-] as const
+type LicenceGroup = "car" | "motorcycle"
 
-type UKPackage = (typeof UK_PACKAGES)[number]
+// Lesson packages — Step 2 (pick within chosen category)
+const LESSON_PACKAGES: Record<LicenceGroup, {
+  id: string; name: string; hours: number; price: number;
+  badge: string | null; sub: string;
+}[]> = {
+  car: [
+    { id: "car-refresher",  name: "Refresher",    hours: 5,  price: 175, badge: null,          sub: "Already drove before? Sharpen up your skills and rebuild confidence." },
+    { id: "car-starter",    name: "Starter",       hours: 10, price: 330, badge: null,          sub: "New to the road. Build solid foundations at your own pace." },
+    { id: "car-full",       name: "Full Course",   hours: 20, price: 620, badge: "Best value",  sub: "Everything from first moves to test-ready. Our most popular choice." },
+    { id: "car-intensive",  name: "Intensive",     hours: 30, price: 870, badge: "Pass faster", sub: "Fast-track to your test. Ideal if you want to pass within weeks." },
+  ],
+  motorcycle: [
+    { id: "moto-intro",      name: "Introduction", hours: 3,  price: 105, badge: null,          sub: "CBT preparation or getting comfortable on two wheels." },
+    { id: "moto-refresher",  name: "Refresher",    hours: 5,  price: 165, badge: null,          sub: "Returning rider? Get your confidence back quickly." },
+    { id: "moto-full",       name: "Full Course",  hours: 15, price: 465, badge: "Best value",  sub: "Module 1 & 2 prep. Covers everything you need to pass." },
+    { id: "moto-intensive",  name: "Intensive",    hours: 20, price: 580, badge: "Pass faster", sub: "Accelerated training to get you test-ready in the shortest time." },
+  ],
+}
 
-const MIN_HOURS = 1
-const MAX_HOURS = 2
+type LessonPackage = { id: string; name: string; hours: number; price: number; badge: string | null; sub: string }
+
+// Airtable category code used for availability checks
+const AIRTABLE_CATEGORY: Record<LicenceGroup, string> = {
+  car:        "Category B",
+  motorcycle: "Category A",
+}
+
 const MIN_ADVANCE_DAYS = 2
 
 const PAYMENT_METHODS = [
@@ -112,7 +79,7 @@ const PAYMENT_METHODS = [
   },
 ]
 
-const STEP_LABELS = ["Agreement", "Licence", "Schedule", "Your details", "Payment"]
+const STEP_LABELS = ["Agreement", "Category", "Package", "Schedule", "Your details", "Payment"]
 const TOTAL_STEPS = STEP_LABELS.length
 
 const WORKING_HOURS = [
@@ -333,100 +300,120 @@ function ConsentStep({ agreed, onAgree }: { agreed: boolean; onAgree: (v: boolea
   )
 }
 
-// ─── Step 1: Licence category selection ─────────────────────────────────────
+// ─── Step 1: Category selection ──────────────────────────────────────────────
 
-function LicenceStep({
+function CategoryStep({
   selected, onSelect,
-}: { selected: UKPackage | null; onSelect: (p: UKPackage) => void }) {
-  const groups = Array.from(new Set(UK_PACKAGES.map(p => p.group)))
-
+}: { selected: LicenceGroup | null; onSelect: (g: LicenceGroup) => void }) {
   return (
     <div className="space-y-6 lg:space-y-10 animate-in fade-in slide-in-from-bottom-4">
       <SectionHeader
         step={1}
-        title="Choose your licence"
-        sub="Select the DVSA licence category you're training for."
+        title="What are you training for?"
+        sub="Choose the type of licence you want to achieve."
       />
-
-      <div className="space-y-6">
-        {groups.map(group => (
-          <div key={group}>
-            <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-2">{group}</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {UK_PACKAGES.filter(p => p.group === group).map((pkg) => {
-                const isSelected = selected?.id === pkg.id
-                return (
-                  <button
-                    key={pkg.id}
-                    onClick={() => onSelect(pkg)}
-                    className={`w-full rounded-2xl border text-left transition-all active:scale-[0.99] overflow-hidden ${
-                      isSelected
-                        ? "border-indigo-600 bg-indigo-50 shadow-md ring-1 ring-indigo-600"
-                        : "border-slate-100 bg-slate-50 hover:border-indigo-300 hover:bg-white hover:shadow-md"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-3 p-4 lg:p-5">
-                      <div className="flex items-center gap-3 flex-1 min-w-0">
-                        <div
-                          className={`h-5 w-5 rounded-full border-2 shrink-0 flex items-center justify-center transition-colors ${
-                            isSelected ? "border-indigo-600 bg-indigo-600" : "border-slate-300 bg-white"
-                          }`}
-                        >
-                          {isSelected && <div className="h-2 w-2 rounded-full bg-white" />}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <p className={`text-[10px] font-black uppercase tracking-widest ${isSelected ? "text-indigo-600" : "text-slate-500"}`}>
-                              {pkg.category}
-                            </p>
-                            {pkg.badge && (
-                              <span className="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-600 text-[8px] font-black uppercase tracking-widest shrink-0">
-                                {pkg.badge}
-                              </span>
-                            )}
-                          </div>
-                          <p className={`text-sm font-black ${isSelected ? "text-indigo-700" : "text-slate-800"}`}>
-                            {pkg.label}
-                          </p>
-                          <p className="text-[10px] text-slate-400 font-bold mt-0.5">{pkg.sub}</p>
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <p className={`text-base font-black ${isSelected ? "text-indigo-600" : "text-slate-800"}`}>
-                          £{pkg.price}
-                        </p>
-                        <p className="text-[9px] text-slate-400 font-bold uppercase">{pkg.unit}</p>
-                      </div>
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        ))}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {LICENCE_CATEGORIES.map((cat) => {
+          const isSelected = selected === cat.id
+          return (
+            <button
+              key={cat.id}
+              onClick={() => onSelect(cat.id)}
+              className={`w-full rounded-2xl border text-left p-6 lg:p-8 transition-all active:scale-[0.99] ${
+                isSelected
+                  ? "border-indigo-600 bg-indigo-50 shadow-md ring-1 ring-indigo-600"
+                  : "border-slate-100 bg-slate-50 hover:border-indigo-300 hover:bg-white hover:shadow-md"
+              }`}
+            >
+              <div className={`h-5 w-5 rounded-full border-2 mb-4 flex items-center justify-center transition-colors ${isSelected ? "border-indigo-600 bg-indigo-600" : "border-slate-300 bg-white"}`}>
+                {isSelected && <div className="h-2 w-2 rounded-full bg-white" />}
+              </div>
+              <p className={`text-lg font-black uppercase tracking-widest ${isSelected ? "text-indigo-700" : "text-slate-800"}`}>{cat.label}</p>
+              <p className="text-[11px] text-slate-400 font-bold mt-1">{cat.sub}</p>
+            </button>
+          )
+        })}
       </div>
+    </div>
+  )
+}
 
+// ─── Step 2: Package selection ────────────────────────────────────────────────
+
+function PackageStep({
+  group, selected, onSelect,
+}: { group: LicenceGroup; selected: LessonPackage | null; onSelect: (p: LessonPackage) => void }) {
+  const packages = LESSON_PACKAGES[group]
+  return (
+    <div className="space-y-6 lg:space-y-10 animate-in fade-in slide-in-from-bottom-4">
+      <SectionHeader
+        step={2}
+        title="Choose your package"
+        sub="All packages include a dedicated instructor. Your hours are spread across multiple sessions."
+      />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {packages.map((pkg) => {
+          const isSelected = selected?.id === pkg.id
+          const perHour = (pkg.price / pkg.hours).toFixed(0)
+          return (
+            <button
+              key={pkg.id}
+              onClick={() => onSelect(pkg)}
+              className={`w-full rounded-2xl border text-left overflow-hidden transition-all active:scale-[0.99] ${
+                isSelected
+                  ? "border-indigo-600 bg-indigo-50 shadow-md ring-1 ring-indigo-600"
+                  : "border-slate-100 bg-slate-50 hover:border-indigo-300 hover:bg-white hover:shadow-md"
+              }`}
+            >
+              <div className="p-4 lg:p-5">
+                <div className="flex items-start justify-between gap-3 mb-2">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                      <p className={`text-sm font-black uppercase tracking-widest ${isSelected ? "text-indigo-700" : "text-slate-800"}`}>
+                        {pkg.name}
+                      </p>
+                      {pkg.badge && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-600 text-[8px] font-black uppercase tracking-widest shrink-0">
+                          {pkg.badge}
+                        </span>
+                      )}
+                    </div>
+                    <p className={`text-[10px] font-black uppercase tracking-widest ${isSelected ? "text-indigo-400" : "text-slate-400"}`}>
+                      {pkg.hours} hours total
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className={`text-xl font-black ${isSelected ? "text-indigo-600" : "text-slate-800"}`}>
+                      £{pkg.price}
+                    </p>
+                    <p className="text-[9px] text-slate-400 font-bold uppercase">£{perHour}/hr</p>
+                  </div>
+                </div>
+                <p className="text-[10px] text-slate-400 font-bold leading-relaxed">{pkg.sub}</p>
+              </div>
+            </button>
+          )
+        })}
+      </div>
       {selected && (
         <div className="p-4 lg:p-5 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-between animate-in fade-in slide-in-from-bottom-2">
           <div>
             <p className="text-[10px] font-black uppercase tracking-widest text-indigo-400">Selected</p>
             <p className="text-[11px] font-bold text-indigo-700 mt-0.5 uppercase">
-              {selected.category} — {selected.label}
+              {selected.name} — {selected.hours}h
             </p>
           </div>
-          <p className="text-2xl font-black text-indigo-600">£{selected.price}<span className="text-sm font-bold text-indigo-400">/hr</span></p>
+          <p className="text-2xl font-black text-indigo-600">£{selected.price}</p>
         </div>
       )}
     </div>
   )
 }
 
-// ─── Step 2: Session package + date/time selection ───────────────────────────
+// ─── Step 3: Schedule (date + start time) ────────────────────────────────────
 
-function HoursScheduleStep({
+function ScheduleStep({
   pkg,
-  hours,
-  setHours,
   selectedDate,
   setSelectedDate,
   selectedTime,
@@ -436,82 +423,26 @@ function HoursScheduleStep({
   availableOnDay,
   noInstructors,
 }: {
-  pkg:              UKPackage
-  hours:            number
-  setHours:         (h: number) => void
-  selectedDate:     Date | undefined
-  setSelectedDate:  (d: Date | undefined) => void
-  selectedTime:     string
-  setSelectedTime:  (t: string) => void
-  busySlots:        string[]
-  checkingAvail:    boolean
-  availableOnDay:   boolean
-  noInstructors:    boolean
+  pkg:             LessonPackage
+  selectedDate:    Date | undefined
+  setSelectedDate: (d: Date | undefined) => void
+  selectedTime:    string
+  setSelectedTime: (t: string) => void
+  busySlots:       string[]
+  checkingAvail:   boolean
+  availableOnDay:  boolean
+  noInstructors:   boolean
 }) {
   const earliest = minBookableDate()
-  const subtotal = pkg.price * hours
 
   return (
     <div className="space-y-6 lg:space-y-8 animate-in fade-in slide-in-from-bottom-4">
       <SectionHeader
-        step={2}
-        title="Book your session"
-        sub="Choose your session length, then pick a date and start time."
+        step={3}
+        title="Pick your first session"
+        sub={`${pkg.name} — ${pkg.hours}h total. Choose the date and start time for your first lesson.`}
       />
 
-      {/* Session package selector */}
-      <div className="space-y-2">
-        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Session length</p>
-        <div className="grid grid-cols-2 gap-3">
-          {SESSION_OPTIONS.map((opt) => {
-            const isSelected = hours === opt.hours
-            const price = pkg.price * opt.hours
-            return (
-              <button
-                key={opt.hours}
-                onClick={() => { setHours(opt.hours); setSelectedTime("") }}
-                className={`rounded-2xl border text-left p-4 lg:p-5 transition-all active:scale-[0.99] ${
-                  isSelected
-                    ? "border-indigo-600 bg-indigo-50 shadow-md ring-1 ring-indigo-600"
-                    : "border-slate-100 bg-slate-50 hover:border-indigo-300 hover:bg-white hover:shadow-md"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                      <p className={`text-sm font-black uppercase tracking-widest ${isSelected ? "text-indigo-700" : "text-slate-800"}`}>
-                        {opt.label}
-                      </p>
-                      {opt.badge && (
-                        <span className="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-600 text-[8px] font-black uppercase tracking-widest shrink-0">
-                          {opt.badge}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[10px] text-slate-400 font-bold">{opt.sub}</p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <p className={`text-base font-black ${isSelected ? "text-indigo-600" : "text-slate-800"}`}>
-                      £{price}
-                    </p>
-                    <p className="text-[9px] text-slate-400 font-bold uppercase">total</p>
-                  </div>
-                </div>
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Selected package summary */}
-        <div className="p-3 lg:p-4 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-            {pkg.category} · {hours}h session
-          </p>
-          <p className="text-sm font-black text-indigo-600">£{subtotal.toLocaleString("en-GB")}</p>
-        </div>
-      </div>
-
-      {/* Calendar + time slots */}
       <div className="flex flex-col lg:flex-row lg:items-start gap-6">
         <div className="relative shrink-0">
           {checkingAvail && (
@@ -550,33 +481,29 @@ function HoursScheduleStep({
                 Available start times — {formatShortDate(selectedDate)}
               </p>
               <div className="grid grid-cols-3 gap-2">
-                {WORKING_HOURS.map((time, idx) => {
-                  const range       = WORKING_HOURS.slice(idx, idx + hours)
-                  const blocked     = range.some(t => busySlots.includes(t))
-                  const outOfBounds = range.length < hours
-                  const disabled    = blocked || outOfBounds
+                {WORKING_HOURS.map((time) => {
+                  const blocked = busySlots.includes(time)
                   return (
                     <button
                       key={time}
-                      disabled={disabled}
+                      disabled={blocked}
                       onClick={() => setSelectedTime(time)}
                       className={`h-11 rounded-xl border text-[11px] font-black transition-all ${
-                        disabled
+                        blocked
                           ? "border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed"
                           : selectedTime === time
                             ? "border-indigo-600 bg-indigo-600 text-white shadow-sm"
                             : "border-slate-200 bg-white text-slate-600 hover:border-indigo-300 hover:text-indigo-600"
                       }`}
                     >
-                      {disabled ? "—" : time}
+                      {blocked ? "—" : time}
                     </button>
                   )
                 })}
               </div>
-
               {selectedDate && selectedTime && (
                 <StatusBanner variant="success">
-                  Session on {formatShortDate(selectedDate)} at {selectedTime} — {hours}h. Tap Continue.
+                  First session: {formatShortDate(selectedDate)} at {selectedTime}. Tap Continue.
                 </StatusBanner>
               )}
             </>
@@ -599,7 +526,7 @@ function PersonalDetailsStep({
 }) {
   return (
     <div className="space-y-6 lg:space-y-8 animate-in fade-in slide-in-from-bottom-4">
-      <SectionHeader step={3} title="Your details" />
+      <SectionHeader step={4} title="Your details" />
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
@@ -740,7 +667,7 @@ function PaymentStep({
 
   return (
     <div className="space-y-6 lg:space-y-8 animate-in fade-in slide-in-from-bottom-4">
-      <SectionHeader step={4} title="Payment" sub={`Total: ${total}`} />
+      <SectionHeader step={5} title="Payment" sub={`Total: ${total}`} />
 
       <div className="grid grid-cols-2 gap-3">
         {PAYMENT_METHODS.map(({ id, label, icon: Icon, description }) => (
@@ -851,15 +778,14 @@ function PaymentStep({
 // ─── Success screen ───────────────────────────────────────────────────────────
 
 function SuccessScreen({
-  bookingRef, total, email, pkg, sessionDate, sessionTime, hours,
+  bookingRef, total, email, pkg, sessionDate, sessionTime,
 }: {
   bookingRef:  string
   total:       string
   email:       string
-  pkg:         UKPackage
+  pkg:         LessonPackage
   sessionDate: Date | undefined
   sessionTime: string
-  hours:       number
 }) {
   return (
     <div className="rounded-[3rem] bg-indigo-600 p-12 lg:p-16 text-center shadow-2xl shadow-indigo-200 animate-in zoom-in duration-500">
@@ -870,8 +796,8 @@ function SuccessScreen({
         Booking Confirmed.
       </h3>
       <p className="text-indigo-100 mt-4 uppercase text-[11px] tracking-[0.2em] font-bold max-w-sm mx-auto leading-relaxed">
-        {pkg.category} — {pkg.label}
-        {sessionDate && ` · ${formatShortDate(sessionDate)} at ${sessionTime} (${hours}h)`}
+        {pkg.name} — {pkg.hours}h package
+        {sessionDate && ` · First session: ${formatShortDate(sessionDate)} at ${sessionTime}`}
       </p>
       <div className="mt-6 inline-block px-6 py-2 rounded-xl bg-white/10 border border-white/20">
         <p className="text-[10px] text-indigo-200 font-black uppercase tracking-widest">Total: {total}</p>
@@ -903,8 +829,8 @@ function SuccessScreen({
 export default function BookingForm() {
   const [step, setStep]                 = useState(0)
   const [gdprConsent, setGdprConsent]   = useState(false)
-  const [selectedPkg, setSelectedPkg]   = useState<UKPackage | null>(null)
-  const [hours, setHours]               = useState(MIN_HOURS)
+  const [selectedGroup, setSelectedGroup] = useState<LicenceGroup | null>(null)
+  const [selectedPkg, setSelectedPkg]   = useState<LessonPackage | null>(null)
 
   // Scheduling
   const [selectedDate, setSelectedDate]     = useState<Date | undefined>()
@@ -928,11 +854,11 @@ export default function BookingForm() {
 
   const abortRef = useRef<AbortController | null>(null)
 
-  const total = selectedPkg ? `£${(selectedPkg.price * hours).toLocaleString("en-GB")}` : "£0"
+  const total = selectedPkg ? `£${selectedPkg.price.toLocaleString("en-GB")}` : "£0"
 
   // Availability check when date changes
   useEffect(() => {
-    if (!selectedDate || !selectedPkg) return
+    if (!selectedDate || !selectedPkg || !selectedGroup) return
     if (abortRef.current) abortRef.current.abort()
     const ctrl = new AbortController()
     abortRef.current = ctrl
@@ -944,7 +870,8 @@ export default function BookingForm() {
     setAvailableOnDay(false)
     setNoInstructors(false)
 
-    getBatchAvailability([toDateStr(selectedDate)], selectedPkg.category)
+    if (!selectedGroup) return
+    getBatchAvailability([toDateStr(selectedDate)], AIRTABLE_CATEGORY[selectedGroup])
       .then(results => {
         if (ctrl.signal.aborted) return
         const r = results[0]
@@ -975,9 +902,10 @@ export default function BookingForm() {
 
   const canProceed = (): boolean => {
     if (step === 0) return gdprConsent
-    if (step === 1) return !!selectedPkg
-    if (step === 2) return !!selectedDate && !!selectedTime && availableOnDay && !noInstructors
-    if (step === 3) {
+    if (step === 1) return !!selectedGroup
+    if (step === 2) return !!selectedPkg
+    if (step === 3) return !!selectedDate && !!selectedTime && availableOnDay && !noInstructors
+    if (step === 4) {
       const baseValid = !!formData.firstName && !!formData.lastName &&
         !!formData.email && isValidUKPhone(formData.phone) && !!formData.location &&
         formData.hasPracticalTest !== ""
@@ -985,7 +913,7 @@ export default function BookingForm() {
         (formData.hasPracticalTest === "yes" && !!formData.practicalTestDate)
       return baseValid && testDateValid
     }
-    if (step === 4) return !!paymentMethod && isCardValid()
+    if (step === 5) return !!paymentMethod && isCardValid()
     return true
   }
 
@@ -997,9 +925,9 @@ export default function BookingForm() {
     const normalisedPhone = normaliseUKPhone(formData.phone) ?? formData.phone
 
     const payload = {
-      package:           selectedPkg.label,
-      licenceCategory:   selectedPkg.category,
-      totalHours:        hours,
+      package:           selectedPkg.name,
+      licenceCategory:   selectedGroup ? AIRTABLE_CATEGORY[selectedGroup] : "",
+      totalHours:        selectedPkg.hours,
       firstName:         formData.firstName,
       lastName:          formData.lastName,
       email:             formData.email,
@@ -1013,7 +941,7 @@ export default function BookingForm() {
         date:                toDateStr(selectedDate),
         formattedDate:       selectedDate.toLocaleDateString("en-GB", { weekday: "long", day: "2-digit", month: "short" }),
         time:                selectedTime,
-        duration:            `${hours}h`,
+        duration:            `${selectedPkg.hours}h`,
         instructorFirstName: assignedInstructor?.firstName ?? "",
         instructorLastName:  assignedInstructor?.lastName  ?? "",
         instructorPhone:     assignedInstructor?.phone     ?? "",
@@ -1053,7 +981,6 @@ export default function BookingForm() {
       pkg={selectedPkg!}
       sessionDate={selectedDate}
       sessionTime={selectedTime}
-      hours={hours}
     />
   )
 
@@ -1064,13 +991,24 @@ export default function BookingForm() {
 
         {step === 0 && <ConsentStep agreed={gdprConsent} onAgree={setGdprConsent} />}
 
-        {step === 1 && <LicenceStep selected={selectedPkg} onSelect={p => { setSelectedPkg(p); setSelectedDate(undefined); setSelectedTime("") }} />}
+        {step === 1 && (
+          <CategoryStep
+            selected={selectedGroup}
+            onSelect={g => { setSelectedGroup(g); setSelectedPkg(null); setSelectedDate(undefined); setSelectedTime("") }}
+          />
+        )}
 
-        {step === 2 && selectedPkg && (
-          <HoursScheduleStep
+        {step === 2 && selectedGroup && (
+          <PackageStep
+            group={selectedGroup}
+            selected={selectedPkg}
+            onSelect={p => { setSelectedPkg(p); setSelectedDate(undefined); setSelectedTime("") }}
+          />
+        )}
+
+        {step === 3 && selectedPkg && (
+          <ScheduleStep
             pkg={selectedPkg}
-            hours={hours}
-            setHours={h => { setHours(h); setSelectedTime("") }}
             selectedDate={selectedDate}
             setSelectedDate={d => { setSelectedDate(d); setSelectedTime("") }}
             selectedTime={selectedTime}
@@ -1082,7 +1020,7 @@ export default function BookingForm() {
           />
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <PersonalDetailsStep
             formData={formData}
             setFormData={setFormData}
@@ -1091,7 +1029,7 @@ export default function BookingForm() {
           />
         )}
 
-        {step === 4 && (
+        {step === 5 && (
           <PaymentStep
             selected={paymentMethod}
             onSelect={setPaymentMethod}
@@ -1130,26 +1068,30 @@ export default function BookingForm() {
       </div>
 
       {/* Summary strip */}
-      {selectedPkg && step >= 1 && (
+      {selectedGroup && step >= 1 && (
         <div className="rounded-[2rem] border border-slate-100 bg-slate-50/50 p-5 lg:p-8 flex flex-wrap gap-6 justify-between animate-in fade-in">
           <div>
             <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Category</p>
-            <p className="text-sm font-black uppercase text-slate-900">{selectedPkg.category}</p>
+            <p className="text-sm font-black uppercase text-slate-900">{LICENCE_CATEGORIES.find(c => c.id === selectedGroup)?.label}</p>
           </div>
-          <div>
-            <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Hours</p>
-            <p className="text-sm font-black uppercase text-slate-900">{hours}h</p>
-          </div>
+          {selectedPkg && (
+            <>
+              <div>
+                <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Package</p>
+                <p className="text-sm font-black uppercase text-slate-900">{selectedPkg.name} — {selectedPkg.hours}h</p>
+              </div>
+              <div>
+                <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Total</p>
+                <p className="text-sm font-black uppercase text-indigo-600">{total}</p>
+              </div>
+            </>
+          )}
           {selectedDate && selectedTime && (
             <div>
-              <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Session</p>
+              <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">First Session</p>
               <p className="text-sm font-black uppercase text-slate-900">{formatShortDate(selectedDate)} @ {selectedTime}</p>
             </div>
           )}
-          <div>
-            <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Total</p>
-            <p className="text-sm font-black uppercase text-indigo-600">{total}</p>
-          </div>
           {paymentMethod && (
             <div>
               <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Payment</p>

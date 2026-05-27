@@ -42,16 +42,6 @@ const UK_PACKAGES = [
     badge:    null,
     group:    "Car",
   },
-  {
-    id:       "cat-be",
-    category: "Category BE",
-    label:    "Car + Trailer",
-    sub:      "Tow trailers or caravans over 750 kg. Requires Cat B first.",
-    price:    45,
-    unit:     "per hour",
-    badge:    null,
-    group:    "Car",
-  },
   // Motorcycle
   {
     id:       "cat-am",
@@ -93,63 +83,18 @@ const UK_PACKAGES = [
     badge:    null,
     group:    "Motorcycle",
   },
-  // LGV / HGV
-  {
-    id:       "cat-c1",
-    category: "Category C1",
-    label:    "Medium LGV",
-    sub:      "Vehicles 3,500–7,500 kg. Minibus or small lorry.",
-    price:    65,
-    unit:     "per hour",
-    badge:    null,
-    group:    "LGV / HGV",
-  },
-  {
-    id:       "cat-c",
-    category: "Category C",
-    label:    "Large LGV",
-    sub:      "Rigid lorries over 7,500 kg. Full HGV Class 2.",
-    price:    75,
-    unit:     "per hour",
-    badge:    null,
-    group:    "LGV / HGV",
-  },
-  {
-    id:       "cat-ce",
-    category: "Category CE",
-    label:    "Articulated HGV",
-    sub:      "Artic lorries and drawbar combinations. Full HGV Class 1.",
-    price:    85,
-    unit:     "per hour",
-    badge:    "HGV Class 1",
-    group:    "LGV / HGV",
-  },
-  // Bus / Coach
-  {
-    id:       "cat-d1",
-    category: "Category D1",
-    label:    "Minibus",
-    sub:      "Vehicles with 9–16 passenger seats.",
-    price:    70,
-    unit:     "per hour",
-    badge:    null,
-    group:    "Bus / Coach",
-  },
-  {
-    id:       "cat-d",
-    category: "Category D",
-    label:    "Full Bus / Coach",
-    sub:      "More than 8 passenger seats. PCV licence.",
-    price:    80,
-    unit:     "per hour",
-    badge:    null,
-    group:    "Bus / Coach",
-  },
+] as const
+
+// Fixed session durations available per booking
+const SESSION_OPTIONS = [
+  { hours: 1, label: "1 Hour",  sub: "Perfect for a focused skill session" },
+  { hours: 2, label: "2 Hours", sub: "Recommended for most learners", badge: "Best value" },
 ] as const
 
 type UKPackage = (typeof UK_PACKAGES)[number]
 
-const MIN_HOURS = 2
+const MIN_HOURS = 1
+const MAX_HOURS = 2
 const MIN_ADVANCE_DAYS = 2
 
 const PAYMENT_METHODS = [
@@ -167,7 +112,7 @@ const PAYMENT_METHODS = [
   },
 ]
 
-const STEP_LABELS = ["Agreement", "Licence", "Hours", "Your details", "Payment"]
+const STEP_LABELS = ["Agreement", "Licence", "Schedule", "Your details", "Payment"]
 const TOTAL_STEPS = STEP_LABELS.length
 
 const WORKING_HOURS = [
@@ -476,7 +421,7 @@ function LicenceStep({
   )
 }
 
-// ─── Step 2: Hours + date/time selection ─────────────────────────────────────
+// ─── Step 2: Session package + date/time selection ───────────────────────────
 
 function HoursScheduleStep({
   pkg,
@@ -510,28 +455,59 @@ function HoursScheduleStep({
     <div className="space-y-6 lg:space-y-8 animate-in fade-in slide-in-from-bottom-4">
       <SectionHeader
         step={2}
-        title="Hours & timing"
-        sub={`Minimum ${MIN_HOURS} hours per session. Pick your preferred date and start time.`}
+        title="Book your session"
+        sub="Choose your session length, then pick a date and start time."
       />
 
-      {/* Hours selector */}
-      <div className="flex items-center gap-4">
-        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Hours</p>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setHours(Math.max(MIN_HOURS, hours - 1))}
-            disabled={hours <= MIN_HOURS}
-            className="h-10 w-10 rounded-xl bg-slate-100 border border-slate-200 text-slate-500 flex items-center justify-center hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-30 transition-all font-bold text-lg"
-          >−</button>
-          <span className="w-10 text-center text-xl font-black text-slate-800">{hours}</span>
-          <button
-            onClick={() => setHours(hours + 1)}
-            className="h-10 w-10 rounded-xl bg-slate-100 border border-slate-200 text-slate-500 flex items-center justify-center hover:border-indigo-300 hover:text-indigo-600 transition-all font-bold text-lg"
-          >+</button>
+      {/* Session package selector */}
+      <div className="space-y-2">
+        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Session length</p>
+        <div className="grid grid-cols-2 gap-3">
+          {SESSION_OPTIONS.map((opt) => {
+            const isSelected = hours === opt.hours
+            const price = pkg.price * opt.hours
+            return (
+              <button
+                key={opt.hours}
+                onClick={() => { setHours(opt.hours); setSelectedTime("") }}
+                className={`rounded-2xl border text-left p-4 lg:p-5 transition-all active:scale-[0.99] ${
+                  isSelected
+                    ? "border-indigo-600 bg-indigo-50 shadow-md ring-1 ring-indigo-600"
+                    : "border-slate-100 bg-slate-50 hover:border-indigo-300 hover:bg-white hover:shadow-md"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                      <p className={`text-sm font-black uppercase tracking-widest ${isSelected ? "text-indigo-700" : "text-slate-800"}`}>
+                        {opt.label}
+                      </p>
+                      {opt.badge && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-600 text-[8px] font-black uppercase tracking-widest shrink-0">
+                          {opt.badge}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[10px] text-slate-400 font-bold">{opt.sub}</p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className={`text-base font-black ${isSelected ? "text-indigo-600" : "text-slate-800"}`}>
+                      £{price}
+                    </p>
+                    <p className="text-[9px] text-slate-400 font-bold uppercase">total</p>
+                  </div>
+                </div>
+              </button>
+            )
+          })}
         </div>
-        <div className="ml-auto text-right">
-          <p className="text-[10px] text-slate-400 font-bold uppercase">Session total</p>
-          <p className="text-xl font-black text-indigo-600">£{subtotal.toLocaleString("en-GB")}</p>
+
+        {/* Selected package summary */}
+        <div className="p-3 lg:p-4 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+            {pkg.category} · {hours}h session
+          </p>
+          <p className="text-sm font-black text-indigo-600">£{subtotal.toLocaleString("en-GB")}</p>
         </div>
       </div>
 
@@ -575,10 +551,10 @@ function HoursScheduleStep({
               </p>
               <div className="grid grid-cols-3 gap-2">
                 {WORKING_HOURS.map((time, idx) => {
-                  const range      = WORKING_HOURS.slice(idx, idx + hours)
-                  const blocked    = range.some(t => busySlots.includes(t))
+                  const range       = WORKING_HOURS.slice(idx, idx + hours)
+                  const blocked     = range.some(t => busySlots.includes(t))
                   const outOfBounds = range.length < hours
-                  const disabled   = blocked || outOfBounds
+                  const disabled    = blocked || outOfBounds
                   return (
                     <button
                       key={time}
@@ -965,6 +941,8 @@ export default function BookingForm() {
     setBusySlots([])
     setSelectedTime("")
     setAssignedInstructor(null)
+    setAvailableOnDay(false)
+    setNoInstructors(false)
 
     getBatchAvailability([toDateStr(selectedDate)], selectedPkg.category)
       .then(results => {
